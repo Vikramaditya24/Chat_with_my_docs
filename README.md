@@ -31,3 +31,25 @@ PostgreSQL stores the original PDF under a version ID separate from the document
 After `npm install`, run `npm run test:pdf` to check the original North Jetty fixture against PDF.js. With Compose running, `npm run test:documents` checks upload limits, document listing, and account isolation through the browser-facing routes. It creates two test accounts.
 
 With Node.js 24 and npm installed, run `npm install` and then `npm run typecheck` or `npm run build` to check both workspaces outside Docker.
+
+## Text chat
+
+The app and PostgreSQL run locally. Gemini handles embeddings and answers by default, using `gemini-embedding-2` and `gemini-3.1-flash-lite`. Create an API key in [Google AI Studio](https://aistudio.google.com/app/apikey), set `GEMINI_API_KEY` in the ignored `.env`, and run `docker compose up -d --build --wait`. Set `CHAT_PROVIDER=gemini` explicitly if the file already selects another provider. `GEMINI_CHAT_MODEL` is optional.
+
+Gemini receives questions and document text used for embeddings or answers. Use sample files if you want to avoid sending sensitive content. Google sets separate free-tier quotas and data-use terms.
+
+For entirely local inference, set `CHAT_PROVIDER=ollama`, then start the optional Ollama service and download the models once:
+
+```sh
+docker compose --profile local-ai up -d --build --wait
+docker compose --profile local-ai exec ollama ollama pull nomic-embed-text:v1.5
+docker compose --profile local-ai exec ollama ollama pull qwen2.5:3b
+```
+
+The model downloads total about 2.2 GB. Keep the Ollama service running while using chat. If you already run Ollama outside Docker, set `OLLAMA_BASE_URL` to its reachable address and pull the same models there. The default Compose service stays on the internal network.
+
+To opt into OpenAI instead, set `CHAT_PROVIDER=openai` and `OPENAI_API_KEY` in the ignored `.env`. This sends question and document text to OpenAI. Set `OPENAI_CHAT_MODEL` to use another Responses model with structured output support.
+
+Questions are independent. On first use, chat computes and caches missing embeddings for the signed-in account’s current ready versions. Switching providers re-embeds the current chunks as needed. PostgreSQL ranks up to six chunks by cosine distance after filtering by account, version, and embedding model. The API waits for retrieval, checks model citation IDs against the retrieved chunks, and uses stored metadata for the displayed sources. Each retry for a large library resumes from cached embeddings and processes another bounded set of batches.
+
+Run `npm run test:chat` for deterministic answer, citation, and failure-boundary checks. These tests use a stub model and require no API key.

@@ -1,6 +1,7 @@
 import { headers } from "next/headers";
 import { redirect } from "next/navigation";
 import { apiUrl } from "./api-url";
+import { ChatPanel } from "./chat-panel";
 import { DocumentsPanel } from "./documents-panel";
 import { SignOutButton } from "./sign-out-button";
 
@@ -60,6 +61,7 @@ export default async function Home() {
         </div>
       </dl>
       <DocumentsPanel />
+      <ChatPanel />
     </main>
   );
 }

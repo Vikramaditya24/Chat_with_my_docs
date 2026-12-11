@@ -7,7 +7,8 @@
     "typecheck": "npm run typecheck --workspaces",
     "test:auth": "node --test tests/auth-origin.test.mts tests/auth.test.mts",
     "test:pdf": "npm run build --workspace @chat-with-my-docs/api && node --test tests/pdf-index.test.mts",
-    "test:documents": "node --test tests/documents.test.mts"
+    "test:documents": "node --test tests/documents.test.mts",
+    "test:chat": "node --test tests/chat.test.mts"
   },
   "engines": {
     "node": ">=24"
