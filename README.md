@@ -59,3 +59,18 @@ To opt into OpenAI instead, set `CHAT_PROVIDER=openai` and `OPENAI_API_KEY` in t
 Questions are independent. On first use, chat computes and caches missing embeddings for the signed-in account’s current ready versions. Switching providers re-embeds the current chunks as needed. PostgreSQL ranks up to six chunks by cosine distance after filtering by account, version, and embedding model. The API waits for retrieval, checks model citation IDs against the retrieved chunks, and uses stored metadata for the displayed sources. Each retry for a large library resumes from cached embeddings and processes another bounded set of batches.
 
 Run `npm run test:chat` for deterministic answer, citation, and failure-boundary checks. These tests use a stub model and require no API key.
+
+### Integration checks
+
+Use Node.js 24 and run:
+
+```sh
+npm ci --prefix tests/integration
+npm run test:integration
+```
+
+Install the API dependencies first if you've only run the app in Docker. Use `npm install --prefix apps/api --workspaces=false --no-package-lock` from the project root. The integration suite and isolated provider smoke test compile the API automatically before running.
+
+The suite starts the production Express app with an isolated PostgreSQL-compatible PGlite instance and the pgvector extension. It uses two test accounts, the original North Jetty and Cedar Annex PDFs, and deterministic Gemini API responses. It checks source excerpts and page numbers from authorized chat responses, since the app has no separate PDF viewer endpoint.
+
+Run `npm run test:provider-smoke` separately to exercise the provider selected in `.env`. This may consume a small amount of API quota and sends only the original sample fixtures and their test questions. It skips key-based providers when their key is absent. To use a running local Compose stack instead of the isolated app, set `SMOKE_APP_URL` to the app origin (for example, `http://localhost:3000`). The smoke test deletes the sample uploads after checking the answers.

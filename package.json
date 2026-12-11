@@ -9,7 +9,9 @@
     "test:pdf": "npm run build --workspace @chat-with-my-docs/api && node --test tests/pdf-index.test.mts",
     "test:documents": "node --test tests/documents.test.mts",
     "test:document-lifecycle": "node --test tests/document-lifecycle.test.mts",
-    "test:chat": "node --test tests/chat.test.mts"
+    "test:chat": "node --test tests/chat.test.mts",
+    "test:integration": "node --test tests/integration/isolation.test.mjs",
+    "test:provider-smoke": "node --test tests/integration/provider-smoke.test.mjs"
   },
   "engines": {
     "node": ">=24"
