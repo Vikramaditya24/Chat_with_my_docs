@@ -22,4 +22,12 @@ Express hashes passwords with scrypt and uses `express-session` with a PostgreSQ
 
 With Compose running, run `npm run test:auth` with Node.js 24 to exercise the web origin. The test creates two accounts in the configured database, so run it against a local or test instance. Set `AUTH_TEST_URL` if you changed the web origin.
 
+## PDF uploads
+
+Sign in to upload one PDF at a time and see indexing status. Uploads are limited to 10 MiB and 100 pages. Indexing also caps output at 400,000 characters and 1,000 chunks. Large, damaged, password-protected, blank, and image-only files show a status and explanation where applicable. Image-only pages require OCR, which is outside this version. PDFs with some text and some image-only pages index the readable pages and report how many pages were skipped.
+
+PostgreSQL stores the original PDF under a version ID separate from the document ID. Every chunk has its own ID and carries a one-based page number and text. Its filename comes from its version. The parser uses tagged table rows when available and infers simple aligned tables from text positions otherwise. Complex untagged tables and unusual reading order may need manual interpretation.
+
+After `npm install`, run `npm run test:pdf` to check the original North Jetty fixture against PDF.js. With Compose running, `npm run test:documents` checks upload limits, document listing, and account isolation through the browser-facing routes. It creates two test accounts.
+
 With Node.js 24 and npm installed, run `npm install` and then `npm run typecheck` or `npm run build` to check both workspaces outside Docker.

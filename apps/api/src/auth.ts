@@ -15,6 +15,10 @@ declare module "express-session" {
 const cookieName = "chat_docs_session";
 const maxAge = 7 * 24 * 60 * 60 * 1000;
 
+function sessionCookie(publicOrigin: URL) {
+  return { httpOnly: true, sameSite: "lax" as const, path: "/", secure: publicOrigin.protocol === "https:" };
+}
+
 function readCredentials(body: unknown) {
   if (typeof body !== "object" || body === null) return;
   const { email, password } = body as Record<string, unknown>;
@@ -47,12 +51,11 @@ async function startSession(request: Request, accountId: string) {
   });
 }
 
-export function createAuthRouter(secret: string, publicOrigin: URL) {
+export function createAccountSession(secret: string, publicOrigin: URL) {
   const router = express.Router();
   const PgStore = connectPgSimple(session);
   const origins = allowedAuthOrigins(publicOrigin);
-  const secure = publicOrigin.protocol === "https:";
-  const cookie = { httpOnly: true, sameSite: "lax" as const, path: "/", secure };
+  const cookie = sessionCookie(publicOrigin);
 
   router.use((request, response, next) => {
     response.set("Cache-Control", "no-store");
@@ -69,9 +72,16 @@ export function createAuthRouter(secret: string, publicOrigin: URL) {
     store: new PgStore({ pool, tableName: "app_sessions", disableTouch: true }),
     resave: false,
     saveUninitialized: false,
-    proxy: secure,
+    proxy: cookie.secure,
     cookie: { ...cookie, maxAge },
   }));
+
+  return router;
+}
+
+export function createAuthRouter(publicOrigin: URL) {
+  const router = express.Router();
+  const cookie = sessionCookie(publicOrigin);
 
   const parseCredentials = [
     (request: Request, response: Response, next: NextFunction) => {
@@ -139,16 +149,20 @@ export function createAuthRouter(secret: string, publicOrigin: URL) {
     response.json({ account });
   });
 
-  router.use((error: unknown, _request: Request, response: Response, next: NextFunction) => {
-    if (response.headersSent) return next(error);
-    const status = error instanceof Error && "status" in error ? error.status : undefined;
-    if (status === 400 || status === 413 || status === 415) {
-      response.status(status).json({ error: "Invalid request body." });
-      return;
-    }
-    console.error("Authentication request failed.");
-    response.status(500).json({ error: "Authentication is temporarily unavailable." });
-  });
-
   return router;
+}
+
+export function accountRouteError(error: unknown, _request: Request, response: Response, next: NextFunction) {
+  if (response.headersSent) return next(error);
+  const status = error instanceof Error && "status" in error ? error.status : undefined;
+  if (status === 413) {
+    response.status(413).json({ error: "The request body is too large." });
+    return;
+  }
+  if (status === 400 || status === 415) {
+    response.status(status).json({ error: "Invalid request body." });
+    return;
+  }
+  console.error("Account request failed.");
+  response.status(500).json({ error: "The request could not be completed. Try again." });
 }

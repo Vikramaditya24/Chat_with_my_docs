@@ -1,6 +1,7 @@
 import express from "express";
-import { createAuthRouter } from "./auth.js";
+import { accountRouteError, createAccountSession, createAuthRouter } from "./auth.js";
 import { checkDatabase } from "./db.js";
+import { createDocumentRouter } from "./document-routes.js";
 
 const app = express();
 const port = Number(process.env.PORT ?? 3001);
@@ -15,7 +16,9 @@ if (!["http:", "https:"].includes(publicOrigin.protocol)) {
 }
 
 app.disable("x-powered-by");
-app.use("/auth", createAuthRouter(sessionSecret, publicOrigin));
+const accountSession = createAccountSession(sessionSecret, publicOrigin);
+app.use("/auth", accountSession, createAuthRouter(publicOrigin), accountRouteError);
+app.use("/documents", accountSession, createDocumentRouter(), accountRouteError);
 
 app.get("/health", async (_request, response) => {
   response.set("Cache-Control", "no-store");
