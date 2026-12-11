@@ -9,11 +9,15 @@
     "typecheck": "tsc --noEmit"
   },
   "dependencies": {
+    "connect-pg-simple": "^10.0.0",
     "express": "^5.2.1",
+    "express-session": "^1.19.0",
     "pg": "^8.16.3"
   },
   "devDependencies": {
+    "@types/connect-pg-simple": "^7.0.3",
     "@types/express": "^5.0.6",
+    "@types/express-session": "^1.19.0",
     "@types/node": "^24.10.0",
     "@types/pg": "^8.15.6",
     "typescript": "~5.9.3"

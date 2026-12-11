@@ -1,6 +1,6 @@
 import { Pool } from "pg";
 
-const pool = new Pool({
+export const pool = new Pool({
   connectionTimeoutMillis: 2_000,
   query_timeout: 2_000,
 });

@@ -28,7 +28,13 @@ services:
         condition: service_healthy
     volumes:
       - ./db/migrations:/migrations:ro
-    command: ["psql", "-X", "-v", "ON_ERROR_STOP=1", "-f", "/migrations/001_enable_vector.sql"]
+    command:
+      - sh
+      - -ec
+      - |
+        for migration in /migrations/*.sql; do
+          psql -X -v ON_ERROR_STOP=1 -f "$$migration"
+        done
 
   api:
     build:
@@ -37,6 +43,8 @@ services:
     environment:
       <<: *database-connection
       PORT: 3001
+      SESSION_SECRET: ${SESSION_SECRET:?Set SESSION_SECRET in .env}
+      AUTH_PUBLIC_ORIGIN: ${AUTH_PUBLIC_ORIGIN:-http://localhost:${WEB_PORT:-3000}}
     depends_on:
       migrate:
         condition: service_completed_successfully
