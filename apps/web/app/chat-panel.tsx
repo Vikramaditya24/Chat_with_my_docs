@@ -1,19 +1,10 @@
 "use client";
 
 import { useEffect, useRef, useState, type FormEvent } from "react";
+import { requestChatAnswer, type ChatResponse } from "./chat-request";
+import { VoiceButton } from "./voice-button";
 
-interface Citation {
-  chunkId: string;
-  filename: string;
-  pageNumber: number;
-  excerpt: string;
-}
-
-interface ChatResponse {
-  answer?: string;
-  citations?: Citation[];
-  error?: string;
-}
+const maxQuestionLength = 2_000;
 
 interface Turn {
   question: string;
@@ -23,43 +14,42 @@ interface Turn {
 export function ChatPanel() {
   const [question, setQuestion] = useState("");
   const [turns, setTurns] = useState<Turn[]>([]);
+  const [speechAvailable, setSpeechAvailable] = useState(false);
+  const [readAnswers, setReadAnswers] = useState(false);
+  const readEnabled = useRef(false);
   const active = useRef<AbortController | null>(null);
   const pending = turns.length > 0 && !turns.at(-1)?.response;
 
-  useEffect(() => () => active.current?.abort(), []);
+  useEffect(() => {
+    setSpeechAvailable(typeof window.SpeechSynthesisUtterance === "function" && !!window.speechSynthesis);
+    return () => {
+      active.current?.abort();
+      window.speechSynthesis?.cancel();
+    };
+  }, []);
 
   async function ask(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     const submitted = question.trim();
-    if (!submitted || active.current) return;
+    if (!submitted || submitted.length > maxQuestionLength || active.current) return;
 
     const controller = new AbortController();
     active.current = controller;
+    window.speechSynthesis?.cancel();
     setTurns((history) => [...history, { question: submitted }]);
     setQuestion("");
-    let result: ChatResponse;
-
-    try {
-      const response = await fetch("/api/chat", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ question: submitted }),
-        signal: controller.signal,
-      });
-      if (controller.signal.aborted) return;
-      if (response.status === 401) {
-        window.location.replace("/sign-in");
-        return;
-      }
-      const data: ChatResponse = await response.json();
-      result = response.ok ? data : { error: data.error ?? "Could not answer this question." };
-    } catch {
-      result = { error: "Chat is temporarily unavailable." };
-    } finally {
-      active.current = null;
+    const result = await requestChatAnswer(submitted, controller.signal, (text) => {
+      if (!readEnabled.current) return;
+      const utterance = new SpeechSynthesisUtterance(text);
+      utterance.lang = document.documentElement.lang || navigator.language;
+      window.speechSynthesis.speak(utterance);
+    });
+    active.current = null;
+    if (!result || controller.signal.aborted) return;
+    if (result === "sign-in") {
+      window.location.replace("/sign-in");
+      return;
     }
-
-    if (controller.signal.aborted) return;
     setTurns((history) => [...history.slice(0, -1), { question: submitted, response: result }]);
   }
 
@@ -101,9 +91,24 @@ export function ChatPanel() {
         <form method="post" onSubmit={ask} className="grid gap-2">
           <label htmlFor="document-question" className="text-sm font-medium">Question</label>
           <textarea id="document-question" value={question} onChange={(event) => setQuestion(event.target.value)}
-            required maxLength={2_000} rows={3} placeholder="What does the document say about…?"
+            required maxLength={maxQuestionLength} rows={3} placeholder="What does the document say about…?"
             className="resize-y rounded-md border border-stone-300 px-3 py-2 text-sm" />
-          <button disabled={pending || !question.trim()}
+          <VoiceButton disabled={pending} onTranscript={setQuestion} />
+          {question.length > maxQuestionLength && (
+            <p role="status" className="text-sm text-stone-600">Shorten the transcript to 2,000 characters before asking.</p>
+          )}
+          {speechAvailable && (
+            <label className="flex items-center gap-2 text-sm text-stone-700">
+              <input type="checkbox" checked={readAnswers} onChange={(event) => {
+                const checked = event.target.checked;
+                readEnabled.current = checked;
+                setReadAnswers(checked);
+                if (!checked) window.speechSynthesis.cancel();
+              }} />
+              Read answers aloud
+            </label>
+          )}
+          <button disabled={pending || !question.trim() || question.length > maxQuestionLength}
             className="w-fit rounded-md bg-stone-900 px-4 py-2 text-sm font-medium text-white disabled:opacity-60">
             {pending ? "Waiting…" : "Ask"}
           </button>

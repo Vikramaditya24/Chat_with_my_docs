@@ -60,6 +60,14 @@ Questions are independent. On first use, chat computes and caches missing embedd
 
 Run `npm run test:chat` for deterministic answer, citation, and failure-boundary checks. These tests use a stub model and require no API key.
 
+### Voice input
+
+Tap **Talk**, wait for **Listening**, and tap **Finish recording** when done. You can also hold the button while speaking, then release. Space and Enter work the same way with the button focused. Review the combined transcript in the question box, then select **Ask**. Use **Cancel recording** or Escape to discard a recording.
+
+Voice uses the browser's speech recognition service, which may process audio remotely. Support and permissions depend on the browser, and voice input typically needs localhost or HTTPS. Typed questions remain available. **Read answers aloud** uses browser speech synthesis and is off by default. Only successful answers with validated citations are spoken.
+
+Run `npm run test:voice` to check transcript handling and speech ordering with deferred retrieval and citation validation.
+
 ### Integration checks
 
 Use Node.js 24 and run:
