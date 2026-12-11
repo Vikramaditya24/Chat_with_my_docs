@@ -10,7 +10,7 @@ docker compose up --build
 
 Open [the UI](http://localhost:3000), create an account, and confirm both status rows show **Connected**. [Express health](http://localhost:3001/health) returns `{"status":"ok","database":"ok"}` when PostgreSQL can execute a pgvector query and HTTP 503 when that query fails. Use the configured `WEB_PORT` and `API_PORT` if you changed them.
 
-Use the same hostname when signing in and making requests. Compose defaults to `http://localhost` and the configured web port. Set `AUTH_PUBLIC_ORIGIN` if you use a different browser origin. For an HTTPS deployment, set it to the public HTTPS origin so Express issues Secure cookies and keep the API behind the web proxy.
+Compose accepts `http://localhost` and `http://127.0.0.1` on the configured web port. Stay on the same hostname after signing in because the session cookie belongs to that hostname. Set `AUTH_PUBLIC_ORIGIN` if you use a different browser origin. For an HTTPS deployment, set it to the public HTTPS origin so Express issues Secure cookies and keep the API behind the web proxy.
 
 ## Structure
 

@@ -5,7 +5,7 @@
   "scripts": {
     "build": "npm run build --workspaces",
     "typecheck": "npm run typecheck --workspaces",
-    "test:auth": "node --test tests/auth.test.mts"
+    "test:auth": "node --test tests/auth-origin.test.mts tests/auth.test.mts"
   },
   "engines": {
     "node": ">=24"

@@ -2,6 +2,7 @@ import connectPgSimple from "connect-pg-simple";
 import express, { type NextFunction, type Request, type Response } from "express";
 import session from "express-session";
 import { createAccount, findAccount, findAccountForSignIn } from "./accounts.js";
+import { allowedAuthOrigins } from "./auth-origin.js";
 import { pool } from "./db.js";
 import { hashPassword, verifyPassword } from "./passwords.js";
 
@@ -49,12 +50,13 @@ async function startSession(request: Request, accountId: string) {
 export function createAuthRouter(secret: string, publicOrigin: URL) {
   const router = express.Router();
   const PgStore = connectPgSimple(session);
+  const origins = allowedAuthOrigins(publicOrigin);
   const secure = publicOrigin.protocol === "https:";
   const cookie = { httpOnly: true, sameSite: "lax" as const, path: "/", secure };
 
   router.use((request, response, next) => {
     response.set("Cache-Control", "no-store");
-    if (request.method === "POST" && request.get("Origin") !== publicOrigin.origin) {
+    if (request.method === "POST" && !origins.has(request.get("Origin") ?? "")) {
       response.status(403).json({ error: "Request origin is not allowed." });
       return;
     }
