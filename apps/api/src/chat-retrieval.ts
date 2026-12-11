@@ -6,18 +6,22 @@ const batchSize = 24;
 const maxBatches = 8;
 const topK = 6;
 
-// Select the latest version first. An older ready version must never replace a newer unready one.
 const currentChunks = `SELECT c.id, c.text, c.page_number, c.embedding, c.embedding_model, v.filename
   FROM documents d
-  CROSS JOIN LATERAL (
-    SELECT id, filename, status
-    FROM document_versions
-    WHERE document_id = d.id
-    ORDER BY version_number DESC
-    LIMIT 1
-  ) v
+  JOIN document_versions v ON v.document_id = d.id AND v.is_current
   JOIN document_chunks c ON c.version_id = v.id
   WHERE d.account_id = $1 AND v.status = 'ready'`;
+
+export async function citationsAreCurrent(accountId: string, chunkIds: string[]) {
+  const result = await pool.query(
+    `SELECT c.id FROM document_chunks c
+     JOIN document_versions v ON v.id = c.version_id AND v.is_current AND v.status = 'ready'
+     JOIN documents d ON d.id = v.document_id
+     WHERE d.account_id = $1 AND c.id = ANY($2::uuid[])`,
+    [accountId, chunkIds],
+  );
+  return result.rowCount === chunkIds.length;
+}
 
 type Embed = (input: string[], signal: AbortSignal, kind: EmbeddingKind) => Promise<number[][]>;
 

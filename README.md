@@ -32,6 +32,12 @@ After `npm install`, run `npm run test:pdf` to check the original North Jetty fi
 
 With Node.js 24 and npm installed, run `npm install` and then `npm run typecheck` or `npm run build` to check both workspaces outside Docker.
 
+## Document lifecycle
+
+Use **Replace** on a document to index a new PDF while the current one stays available. A successful replacement keeps the document ID and publishes a new version. A failed replacement leaves the current PDF available. **Delete** removes the document, all of its PDF versions, and their indexed chunks and embeddings. Changing the current documents clears the visible chat. An answer whose cited files changed during generation asks you to retry.
+
+With Compose and a chat provider configured, run `npm run test:document-lifecycle` to verify answers across failed replacement, successful replacement, and deletion. It creates test accounts and uploads the inventory fixture.
+
 ## Text chat
 
 The app and PostgreSQL run locally. Gemini handles embeddings and answers by default, using `gemini-embedding-2` and `gemini-3.1-flash-lite`. Create an API key in [Google AI Studio](https://aistudio.google.com/app/apikey), set `GEMINI_API_KEY` in the ignored `.env`, and run `docker compose up -d --build --wait`. Set `CHAT_PROVIDER=gemini` explicitly if the file already selects another provider. `GEMINI_CHAT_MODEL` is optional.

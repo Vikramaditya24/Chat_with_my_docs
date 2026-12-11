@@ -1,8 +1,7 @@
 import { headers } from "next/headers";
 import { redirect } from "next/navigation";
 import { apiUrl } from "./api-url";
-import { ChatPanel } from "./chat-panel";
-import { DocumentsPanel } from "./documents-panel";
+import { DocumentWorkspace } from "./document-workspace";
 import { SignOutButton } from "./sign-out-button";
 
 export const dynamic = "force-dynamic";
@@ -60,8 +59,7 @@ export default async function Home() {
           <dd className="font-medium">{health.database}</dd>
         </div>
       </dl>
-      <DocumentsPanel />
-      <ChatPanel />
+      <DocumentWorkspace />
     </main>
   );
 }

@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, type FormEvent } from "react";
+import { useEffect, useRef, useState, type FormEvent } from "react";
 
 interface Citation {
   chunkId: string;
@@ -23,13 +23,18 @@ interface Turn {
 export function ChatPanel() {
   const [question, setQuestion] = useState("");
   const [turns, setTurns] = useState<Turn[]>([]);
+  const active = useRef<AbortController | null>(null);
   const pending = turns.length > 0 && !turns.at(-1)?.response;
+
+  useEffect(() => () => active.current?.abort(), []);
 
   async function ask(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     const submitted = question.trim();
-    if (!submitted || pending) return;
+    if (!submitted || active.current) return;
 
+    const controller = new AbortController();
+    active.current = controller;
     setTurns((history) => [...history, { question: submitted }]);
     setQuestion("");
     let result: ChatResponse;
@@ -39,7 +44,9 @@ export function ChatPanel() {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ question: submitted }),
+        signal: controller.signal,
       });
+      if (controller.signal.aborted) return;
       if (response.status === 401) {
         window.location.replace("/sign-in");
         return;
@@ -48,8 +55,11 @@ export function ChatPanel() {
       result = response.ok ? data : { error: data.error ?? "Could not answer this question." };
     } catch {
       result = { error: "Chat is temporarily unavailable." };
+    } finally {
+      active.current = null;
     }
 
+    if (controller.signal.aborted) return;
     setTurns((history) => [...history.slice(0, -1), { question: submitted, response: result }]);
   }
 

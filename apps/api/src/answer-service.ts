@@ -14,11 +14,12 @@ export interface ModelAnswer {
 export type AnswerResult =
   | { status: "answered"; answer: string; citations: Evidence[] }
   | { status: "insufficient_evidence"; answer: string; citations: [] }
-  | { status: "retrieval_error" | "answer_error" | "invalid_citations" };
+  | { status: "retrieval_error" | "answer_error" | "invalid_citations" | "sources_changed" };
 
 interface AnswerDependencies {
   retrieve(accountId: string, question: string): Promise<Evidence[]>;
   generate(question: string, evidence: readonly Evidence[]): Promise<ModelAnswer>;
+  citationsAreCurrent(accountId: string, chunkIds: string[]): Promise<boolean>;
 }
 
 function abstain(): AnswerResult {
@@ -29,7 +30,7 @@ function abstain(): AnswerResult {
   };
 }
 
-export function createAnswerService({ retrieve, generate }: AnswerDependencies) {
+export function createAnswerService({ retrieve, generate, citationsAreCurrent }: AnswerDependencies) {
   return async function answerQuestion(accountId: string, question: string): Promise<AnswerResult> {
     let evidence: Evidence[];
     try {
@@ -56,6 +57,13 @@ export function createAnswerService({ retrieve, generate }: AnswerDependencies) 
     }
     if (!result.answer.trim() || citations.length === 0) return { status: "invalid_citations" };
 
+    try {
+      if (!await citationsAreCurrent(accountId, citations.map(({ chunkId }) => chunkId))) {
+        return { status: "sources_changed" };
+      }
+    } catch {
+      return { status: "retrieval_error" };
+    }
     return { status: "answered", answer: result.answer.trim(), citations };
   };
 }

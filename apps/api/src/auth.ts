@@ -59,7 +59,7 @@ export function createAccountSession(secret: string, publicOrigin: URL) {
 
   router.use((request, response, next) => {
     response.set("Cache-Control", "no-store");
-    if (request.method === "POST" && !origins.has(request.get("Origin") ?? "")) {
+    if (!["GET", "HEAD", "OPTIONS"].includes(request.method) && !origins.has(request.get("Origin") ?? "")) {
       response.status(403).json({ error: "Request origin is not allowed." });
       return;
     }

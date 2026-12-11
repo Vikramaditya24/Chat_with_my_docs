@@ -4,7 +4,7 @@ import {
   createChatModel, createGeminiChatModel, createOllamaChatModel,
   geminiEmbeddingKey, ollamaEmbeddingKey, openAiEmbeddingKey,
 } from "./chat-model.js";
-import { createChatRetrieval } from "./chat-retrieval.js";
+import { citationsAreCurrent, createChatRetrieval } from "./chat-retrieval.js";
 
 const maxQuestionLength = 2_000;
 
@@ -47,6 +47,9 @@ export function createChatRouter(
       case "invalid_citations":
         response.status(502).json({ ...result, error: "I couldn’t verify the sources for this answer. Try rephrasing your question." });
         return;
+      case "sources_changed":
+        response.status(409).json({ ...result, error: "The cited documents changed while I was answering. Ask again to use the current files." });
+        return;
       default:
         response.json(result);
     }
@@ -67,5 +70,6 @@ export function buildAnswerService(config: ChatConfig) {
   return createAnswerService({
     retrieve: createChatRetrieval(model.embed, embeddingKey),
     generate: model.generate,
+    citationsAreCurrent,
   });
 }

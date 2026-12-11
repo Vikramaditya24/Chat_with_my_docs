@@ -1,10 +1,11 @@
 import express, { type Request, type Response } from "express";
-import { finishUpload, listDocuments, registerUpload } from "./documents.js";
+import { deleteDocument, finishUpload, listDocuments, registerReplacement, registerUpload } from "./documents.js";
 import type { PdfIndex } from "./pdf-types.js";
 import { runPdfIndex } from "./run-pdf-index.js";
 
 const maxUploadBytes = 10 * 1024 * 1024;
 const maxActiveUploads = 2;
+const uuid = /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i;
 
 function readFilename(value: string | undefined) {
   if (!value || value.length > 3_000) return;
@@ -36,7 +37,7 @@ export function createDocumentRouter() {
     response.json({ documents });
   });
 
-  router.post("/", async (request: Request, response: Response) => {
+  async function savePdf(request: Request, response: Response, documentId?: string) {
     const accountId = request.session.accountId!;
     if (request.get("Content-Type")?.split(";")[0].trim().toLowerCase() !== "application/pdf") {
       response.status(415).json({ error: "Upload one PDF file." });
@@ -62,7 +63,18 @@ export function createDocumentRouter() {
       });
 
       const bytes = Buffer.isBuffer(request.body) ? request.body : Buffer.alloc(0);
-      const { id, versionId } = await registerUpload(accountId, filename, bytes);
+      const upload = documentId
+        ? await registerReplacement(accountId, documentId, filename, bytes)
+        : await registerUpload(accountId, filename, bytes);
+      if (!upload) {
+        response.status(404).json({ error: "Document not found." });
+        return;
+      }
+      if ("status" in upload && upload.status === "busy") {
+        response.status(409).json({ error: "This document is already being indexed." });
+        return;
+      }
+      const { id, versionId } = upload;
       let index: PdfIndex;
       try {
         index = await runPdfIndex(bytes, filename);
@@ -70,11 +82,38 @@ export function createDocumentRouter() {
         index = { status: "failed", detail: "Indexing could not complete. Try uploading the PDF again.", pageCount: null, chunks: [] };
       }
       const document = await finishUpload(accountId, id, versionId, index);
-      if (!document) throw new Error("The pending document version was not found.");
-      response.status(201).json({ document });
+      if (!document) {
+        response.status(409).json({ error: "This upload is no longer active. Refresh your document list." });
+        return;
+      }
+      if (documentId && document.status !== "ready") {
+        const detail = document.detail ?? "The replacement could not be indexed.";
+        response.status(422).json({ error: `${detail} The previous version is still current.` });
+        return;
+      }
+      response.status(documentId ? 200 : 201).json({ document });
     } finally {
       activeUploads--;
     }
+  }
+
+  router.post("/", (request, response) => savePdf(request, response));
+  router.put("/:id", (request, response) => {
+    const { id } = request.params;
+    if (!uuid.test(id)) {
+      response.status(404).json({ error: "Document not found." });
+      return;
+    }
+    return savePdf(request, response, id);
+  });
+
+  router.delete("/:id", async (request, response) => {
+    const { id } = request.params;
+    if (!uuid.test(id) || !await deleteDocument(request.session.accountId!, id)) {
+      response.status(404).json({ error: "Document not found." });
+      return;
+    }
+    response.status(204).end();
   });
 
   return router;

@@ -5,6 +5,14 @@ import {
   createChatModel, createGeminiChatModel, createOllamaChatModel, defaultGeminiAnswerModel, embeddingDimensions,
 } from "../apps/api/src/chat-model.ts";
 
+type AnswerDependencies = Parameters<typeof createAnswerService>[0];
+
+function createTestAnswerService(
+  dependencies: Omit<AnswerDependencies, "citationsAreCurrent"> & Pick<Partial<AnswerDependencies>, "citationsAreCurrent">,
+) {
+  return createAnswerService({ citationsAreCurrent: async () => true, ...dependencies });
+}
+
 const intro: Evidence = {
   chunkId: "06d86229-4e83-4d62-bdd0-5acfbbe2a46d",
   filename: "north-jetty-inventory.pdf",
@@ -22,7 +30,7 @@ test("awaits retrieval and returns stored citation metadata for a supported answ
   const question = "Which workshop prepared the inventory?";
   let calls = 0;
   const pending = Promise.withResolvers<Evidence[]>();
-  const answer = createAnswerService({
+  const answer = createTestAnswerService({
     retrieve(accountId, input) {
       assert.equal(accountId, "signed-in-account");
       assert.equal(input, question);
@@ -72,17 +80,17 @@ test("the model request keeps document instructions in untrusted table evidence"
     });
   };
   const model = createChatModel("test-key", "test-model", mock);
-  const answer = createAnswerService({ retrieve: async () => [injected, lantern], generate: model.generate });
+  const answer = createTestAnswerService({ retrieve: async () => [injected, lantern], generate: model.generate });
   assert.deepEqual(await answer("signed-in-account", "How many Harbor lanterns are on hand?"),
     { status: "answered", answer: "37 units.", citations: [lantern] });
 });
 
 test("abstains on a missing fact and skips generation when no chunks were found", async () => {
-  const answer = createAnswerService({
+  const answer = createTestAnswerService({
     retrieve: async () => [intro],
     generate: async () => ({ status: "insufficient_evidence", answer: "", citationIds: [] }),
   });
-  const noChunks = createAnswerService({
+  const noChunks = createTestAnswerService({
     retrieve: async () => [],
     generate: async () => assert.fail("No model call should run without evidence."),
   });
@@ -92,7 +100,7 @@ test("abstains on a missing fact and skips generation when no chunks were found"
 });
 
 test("rejects an unsupported citation, including when another citation is valid", async () => {
-  const answer = createAnswerService({
+  const answer = createTestAnswerService({
     retrieve: async () => [lantern],
     generate: async () => ({
       status: "answered", answer: "37 units.", citationIds: [lantern.chunkId, intro.chunkId],
@@ -104,13 +112,37 @@ test("rejects an unsupported citation, including when another citation is valid"
 
 test("distinguishes retrieval and answer errors from an abstention", async () => {
   const fail = async (): Promise<never> => { throw new Error("unavailable"); };
-  const retrieval = createAnswerService({
+  const retrieval = createTestAnswerService({
     retrieve: fail,
     generate: async () => assert.fail("The model ran despite a retrieval failure."),
   });
-  const generation = createAnswerService({ retrieve: async () => [lantern], generate: fail });
+  const generation = createTestAnswerService({ retrieve: async () => [lantern], generate: fail });
   assert.deepEqual(await retrieval("signed-in-account", "Question"), { status: "retrieval_error" });
   assert.deepEqual(await generation("signed-in-account", "Question"), { status: "answer_error" });
+});
+
+test("rechecks cited chunks after the model finishes and suppresses a stale answer", async () => {
+  const pending = Promise.withResolvers<{ status: "answered"; answer: string; citationIds: string[] }>();
+  const started = Promise.withResolvers<void>();
+  let current = true;
+  const answer = createAnswerService({
+    retrieve: async () => [lantern],
+    generate() {
+      started.resolve();
+      return pending.promise;
+    },
+    async citationsAreCurrent(accountId, chunkIds) {
+      assert.equal(accountId, "signed-in-account");
+      assert.deepEqual(chunkIds, [lantern.chunkId]);
+      return current;
+    },
+  });
+
+  const inFlight = answer("signed-in-account", "How many lanterns?");
+  await started.promise;
+  current = false;
+  pending.resolve({ status: "answered", answer: "37 units.", citationIds: [lantern.chunkId] });
+  assert.deepEqual(await inFlight, { status: "sources_changed" });
 });
 
 test("embeddings are validated and mapped by response index", async () => {
