@@ -1,6 +1,6 @@
 # Chat with my docs
 
-A PDF question-answering app with per-account documents, citations, version replacement, deletion, and optional voice input. See [the demo script](DEMO.md) for a walkthrough with original sample PDFs.
+A PDF question-answering app with per-account documents, citations, version replacement, deletion, and optional voice input.
 
 ## Start locally
 
