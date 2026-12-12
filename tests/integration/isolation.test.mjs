@@ -120,9 +120,7 @@ test("two accounts stay isolated through listing, answers, replacement and delet
   assert.equal(invalidSource.status, 502);
   assert.equal((await invalidSource.json()).status, "invalid_citations");
 
-  const source = inventory.toString("latin1");
-  assert.ok(source.includes("(37)"));
-  const next = Buffer.from(source.replace("(37)", "(52)"), "latin1");
+  const next = await fixture("north-jetty-inventory-v2.pdf");
   assert.equal((await client.upload(other, "unauthorized.pdf", next, v1.id)).status, 404);
   assert.equal((await client.remove(other, v1.id)).status, 404);
   const invalidPdf = Buffer.from("not a PDF");

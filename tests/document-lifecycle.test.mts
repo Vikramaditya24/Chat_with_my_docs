@@ -23,10 +23,7 @@ async function signUp() {
 test("answers follow the current version through failed replacement, publication, and deletion", async () => {
   const filename = "north-jetty-inventory.pdf";
   const v1 = await readFile(new URL(`./fixtures/${filename}`, import.meta.url));
-  const pdf = v1.toString("latin1");
-  assert.ok(pdf.includes("(37)"));
-  // Same byte length preserves the PDF's cross-reference offsets.
-  const v2 = Buffer.from(pdf.replace("(37)", "(52)"), "latin1");
+  const v2 = await readFile(new URL("./fixtures/north-jetty-inventory-v2.pdf", import.meta.url));
   const cookie = await signUp();
   const other = await signUp();
   const docs = "/api/documents";

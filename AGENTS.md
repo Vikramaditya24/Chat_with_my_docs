@@ -25,6 +25,13 @@ Build using:
 - Use migrations for database schema changes.
 - Handle errors and failure cases explicitly.
 - Test account isolation and document ownership wherever relevant.
+- Apply account, current-version, and indexing-status predicates in SQL before similarity ranking. Recheck cited versions after generation.
+
+## Verification
+- Check startup from a clean copy that has no generated API build or local dependencies.
+- Run `npm run test:integration` for changes to account isolation, retrieval, or document versions.
+- Run `npm run test:voice` for voice changes and keep the deferred retrieval and citation validation checks intact.
+- Use the original sample PDFs for live provider checks. Report provider smoke tests separately from deterministic tests.
 
 ## Completion
 For each phase:
