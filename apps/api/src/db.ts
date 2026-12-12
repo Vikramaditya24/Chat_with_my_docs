@@ -3,6 +3,7 @@ import { Pool } from "pg";
 export const pool = new Pool({
   connectionTimeoutMillis: 2_000,
   query_timeout: 2_000,
+  connectionString: process.env.DATABASE_URL,
 });
 
 pool.on("error", () => {
