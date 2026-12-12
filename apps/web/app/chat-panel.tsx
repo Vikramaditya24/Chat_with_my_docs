@@ -18,6 +18,7 @@ export function ChatPanel() {
   const [readAnswers, setReadAnswers] = useState(false);
   const readEnabled = useRef(false);
   const active = useRef<AbortController | null>(null);
+  const latestTurn = useRef<HTMLLIElement>(null);
   const pending = turns.length > 0 && !turns.at(-1)?.response;
 
   useEffect(() => {
@@ -27,6 +28,10 @@ export function ChatPanel() {
       window.speechSynthesis?.cancel();
     };
   }, []);
+
+  useEffect(() => {
+    latestTurn.current?.scrollIntoView({ block: "nearest" });
+  }, [turns.length]);
 
   async function ask(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -54,51 +59,62 @@ export function ChatPanel() {
   }
 
   return (
-    <section className="mt-8" aria-labelledby="chat-heading">
-      <h2 id="chat-heading" className="text-xl font-semibold">Ask your documents</h2>
-      <div className="mt-3 rounded-xl border border-stone-200 bg-white p-4">
-        {turns.length > 0 && (
-          <ol className="mb-4 space-y-4" aria-live="polite">
+    <section id="document-chat" className="workspace-panel chat-panel" aria-labelledby="chat-heading" tabIndex={-1}>
+      <div className="panel-heading chat-heading">
+        <h1 id="chat-heading">Ask your documents</h1>
+        <p className="muted">See the pages behind each answer.</p>
+      </div>
+
+      <div className="conversation">
+        {turns.length === 0 ? (
+          <div className="chat-empty">
+            <span className="question-mark" aria-hidden="true">?</span>
+            <h2>What would you like to know?</h2>
+            <p className="muted">Upload a PDF, then ask about a detail, a table, or a specific section.</p>
+          </div>
+        ) : (
+          <ol className="turn-list" aria-live="polite">
             {turns.map(({ question, response }, index) => (
-              <li key={index} className="grid gap-2 text-sm">
-                <p className="max-w-[90%] justify-self-end break-words rounded-lg bg-stone-100 px-3 py-2 font-medium">
-                  {question}
-                </p>
-                {!response && <p className="text-stone-600">Searching your documents…</p>}
-                {response?.error && <p role="alert" className="text-red-700">{response.error}</p>}
-                {response?.answer && <p className="whitespace-pre-wrap break-words">{response.answer}</p>}
-                {response?.citations && response.citations.length > 0 && (
-                  <ul className="flex flex-col gap-2">
-                    {response.citations.map((citation) => (
-                      <li key={citation.chunkId} className="rounded-md border border-stone-200 px-3 py-2">
-                        <details>
-                          <summary className="cursor-pointer break-all font-medium">
-                            {citation.filename} · page {citation.pageNumber}
-                          </summary>
-                          <blockquote className="mt-2 whitespace-pre-wrap break-words text-stone-600">
-                            {citation.excerpt}
-                          </blockquote>
-                        </details>
-                      </li>
-                    ))}
-                  </ul>
-                )}
+              <li key={index} ref={index === turns.length - 1 ? latestTurn : undefined} className="chat-turn">
+                <p className="question-bubble">{question}</p>
+                <div className="answer-bubble">
+                  {!response && <p className="muted">Searching your documents…</p>}
+                  {response?.error && <p role="alert" className="inline-error">{response.error}</p>}
+                  {response?.answer && <p className="answer-text">{response.answer}</p>}
+                  {response?.citations && response.citations.length > 0 && (
+                    <div className="sources">
+                      <p className="sources-label">Sources</p>
+                      <ul>
+                        {response.citations.map((citation) => (
+                          <li key={citation.chunkId}>
+                            <details>
+                              <summary>{citation.filename} <span>· page {citation.pageNumber}</span></summary>
+                              <blockquote>{citation.excerpt}</blockquote>
+                            </details>
+                          </li>
+                        ))}
+                      </ul>
+                    </div>
+                  )}
+                </div>
               </li>
             ))}
           </ol>
         )}
+      </div>
 
-        <form method="post" onSubmit={ask} className="grid gap-2">
-          <label htmlFor="document-question" className="text-sm font-medium">Question</label>
-          <textarea id="document-question" value={question} onChange={(event) => setQuestion(event.target.value)}
-            required maxLength={maxQuestionLength} rows={3} placeholder="What does the document say about…?"
-            className="resize-y rounded-md border border-stone-300 px-3 py-2 text-sm" />
+      <form method="post" onSubmit={ask} className="composer">
+        <label htmlFor="document-question" className="field-label">Your question</label>
+        <textarea id="document-question" value={question} onChange={(event) => setQuestion(event.target.value)}
+          required maxLength={maxQuestionLength} rows={2} placeholder="Ask about something in your PDFs…"
+          className="field-input question-input" />
+        {question.length > maxQuestionLength && (
+          <p role="status" className="inline-error">Shorten the transcript to 2,000 characters before asking.</p>
+        )}
+        <div className="composer-actions">
           <VoiceButton disabled={pending} onTranscript={setQuestion} />
-          {question.length > maxQuestionLength && (
-            <p role="status" className="text-sm text-stone-600">Shorten the transcript to 2,000 characters before asking.</p>
-          )}
           {speechAvailable && (
-            <label className="flex items-center gap-2 text-sm text-stone-700">
+            <label className="read-aloud">
               <input type="checkbox" checked={readAnswers} onChange={(event) => {
                 const checked = event.target.checked;
                 readEnabled.current = checked;
@@ -109,11 +125,11 @@ export function ChatPanel() {
             </label>
           )}
           <button disabled={pending || !question.trim() || question.length > maxQuestionLength}
-            className="w-fit rounded-md bg-stone-900 px-4 py-2 text-sm font-medium text-white disabled:opacity-60">
-            {pending ? "Waiting…" : "Ask"}
+            className="button button-primary ask-button">
+            {pending ? "Searching…" : "Ask"}
           </button>
-        </form>
-      </div>
+        </div>
+      </form>
     </section>
   );
 }

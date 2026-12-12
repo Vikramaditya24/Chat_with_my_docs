@@ -9,7 +9,7 @@ export const metadata: Metadata = {
 export default function RootLayout({ children }: { children: ReactNode }) {
   return (
     <html lang="en">
-      <body className="bg-stone-50 font-sans text-stone-900">{children}</body>
+      <body>{children}</body>
     </html>
   );
 }

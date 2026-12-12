@@ -99,13 +99,14 @@ export function VoiceButton({ disabled, onTranscript }: {
   }
 
   return (
-    <div className="flex flex-wrap items-center gap-2">
+    <div className="voice-controls">
       <button
         type="button"
         disabled={disabled || phase === "transcribing"}
         aria-label={phase === "starting" || phase === "recording" ? "Finish recording" : "Tap or hold to talk"}
+        title="Tap to start and finish, or hold while speaking"
         aria-describedby="voice-status"
-        className="touch-none select-none rounded-md border border-stone-300 px-3 py-2 text-sm font-medium disabled:opacity-60"
+        className="button button-secondary voice-button"
         onPointerDown={(event) => {
           if (event.button !== 0 || !event.isPrimary || press.current) return;
           event.preventDefault();
@@ -146,15 +147,15 @@ export function VoiceButton({ disabled, onTranscript }: {
         {phase === "transcribing" ? "Transcribing…" : phase === "idle" ? "Talk" : "Finish recording"}
       </button>
       {phase !== "idle" && (
-        <button type="button" onClick={cancel} className="px-2 py-2 text-sm underline">
+        <button type="button" onClick={cancel} className="text-link">
           Cancel recording
         </button>
       )}
-      <span id="voice-status" role="status" className="text-sm text-stone-600">
+      <span id="voice-status" role="status" className="voice-status muted">
         {phase === "starting" ? "Opening microphone…"
           : phase === "recording" ? "Listening. Release after a hold, or tap Finish recording."
           : phase === "transcribing" ? "Preparing your transcript."
-          : message || "Tap to start and finish, or hold while speaking."}
+          : message}
       </span>
     </div>
   );

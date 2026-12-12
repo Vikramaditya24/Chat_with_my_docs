@@ -23,12 +23,11 @@ export function SignOutButton() {
   }
 
   return (
-    <div>
-      <button type="button" disabled={pending} onClick={signOut}
-        className="rounded-md border border-stone-400 px-3 py-2 text-sm font-medium disabled:opacity-60">
+    <div className="sign-out">
+      <button type="button" disabled={pending} onClick={signOut} className="button button-secondary">
         {pending ? "Signing out…" : "Sign out"}
       </button>
-      {error && <p role="alert" className="mt-2 text-sm text-red-700">{error}</p>}
+      {error && <p role="alert" className="inline-error sign-out-error">{error}</p>}
     </div>
   );
 }
